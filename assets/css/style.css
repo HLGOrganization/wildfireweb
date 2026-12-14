@@ -1368,3 +1368,12 @@ html[data-font="all"] .acc__q::after { font-size: 24px; }
 }
 
 .community-guide-frame[hidden] { display: none; }
+
+/* 版本卡片的详细记录筛选 */
+.log-filters { display: flex; flex-wrap: wrap; gap: .4rem; margin: .85rem 0 .75rem; }
+.log-filter { display: inline-flex; align-items: center; gap: .38rem; border: 1px solid rgba(255,255,255,.22); border-radius: .45rem; color: inherit; background: transparent; cursor: pointer; padding: .3rem .68rem; min-height: 2.25rem; font: inherit; line-height: 1.2; }
+.log-filter span { opacity: .78; font-size: .82em; }
+.log-filter:hover, .log-filter:focus-visible { border-color: #f99e61; }
+.log-filter[aria-pressed="true"] { background: rgba(249,158,97,.16); border-color: #f99e61; color: #ffd1ae; }
+.log-filter-status { margin: 0 0 .4rem; }
+.log-filter-status[hidden], .log-highlights[hidden], .log-details__body > section[hidden], .log__changes li[hidden] { display: none !important; }

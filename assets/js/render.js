@@ -502,31 +502,57 @@
   /* ======================= 更新日志 ======================= */
 
 
-  /* 首屏给能影响玩法的要点；详细改动保留，按玩法收在各版本下。 */
+
+  /* 完整日志按影响排序；筛选只作用于所在版本。首页仍只显示预览。 */
+  var LOG_FILTERS = [
+    { key: "all", label: "全部" },
+    { key: "add", label: "新增" },
+    { key: "change", label: "调整" },
+    { key: "fix", label: "修复" },
+    { key: "remove", label: "移除" }
+  ];
   function logId(e) { return "log-" + String(e.version).replace(/[^a-zA-Z0-9_.-]/g, ""); }
 
   function logListHtml(list, opts) {
     var max = (opts && opts.max) || 0;
     return '<div class="log">' + list.map(function (e, i) {
-      var tags = (e.tags || []).map(function (t) {
+      var tags = max > 0 ? (e.tags || []).map(function (t) {
         return '<span class="tag">' + esc(t) + "</span>";
-      }).join("");
+      }).join("") : "";
       if (i === 0) tags = '<span class="tag tag--fire">最新</span>' + tags;
 
       var highlights = e.highlights || [];
       var shown = max > 0 ? highlights.slice(0, Math.min(3, max)) : highlights;
       var groups = e.groups || [];
       var id = logId(e);
-      var total = groups.reduce(function (n, g) { return n + g.items.length; }, 0);
+      var counts = { all: 0, add: 0, change: 0, fix: 0, remove: 0 };
+      groups.forEach(function (g) {
+        g.items.forEach(function (c) {
+          var type = c.type || "change";
+          if (type !== "all" && Object.prototype.hasOwnProperty.call(counts, type)) counts[type]++;
+          counts.all++;
+        });
+      });
+
+      var controls = "";
+      if (max === 0 && counts.all > 0) {
+        controls = '<div class="log-filters" role="group" aria-label="' + esc(e.version) + ' 改动筛选">' +
+          LOG_FILTERS.filter(function (f) { return counts[f.key] > 0; }).map(function (f) {
+            return '<button class="log-filter" type="button" data-log-filter="' + f.key +
+              '" aria-pressed="' + (f.key === "all" ? "true" : "false") + '" aria-controls="' + id + '-changes">' +
+              esc(f.label) + ' <span>' + counts[f.key] + '</span></button>';
+          }).join("") + '</div><p class="log-filter-status dim" role="status" hidden></p>';
+      }
+
       var body = shown.length ? '<ul class="log-highlights">' + shown.map(function (item) {
         return '<li><strong>' + esc(item.title) + '</strong><span>' + esc(item.text) + '</span></li>';
       }).join("") + '</ul>' : "";
 
       if (max > 0) {
-        if (total > 0) body += '<p class="log__more"><a href="changelog.html#' + id + '">查看这一版的完整记录 →</a></p>';
-      } else if (total > 0) {
-        body += '<details class="log-details"><summary>展开详细记录 <span aria-hidden="true">· ' + total + ' 条</span></summary>' +
-          '<div class="log-details__body">' + groups.map(function (g) {
+        if (counts.all > 0) body += '<p class="log__more"><a href="changelog.html#' + id + '">查看这一版的完整记录 →</a></p>';
+      } else if (counts.all > 0) {
+        body += '<details class="log-details" id="' + id + '-changes"><summary>详细记录 <span class="log-detail-count" aria-hidden="true">· ' +
+          counts.all + ' 条</span></summary><div class="log-details__body">' + groups.map(function (g) {
             return '<section><h3>' + esc(g.title) + '</h3><ul class="log__changes">' + g.items.map(function (c) {
               return '<li data-type="' + esc(c.type || "change") + '">' + esc(c.text) + "</li>";
             }).join("") + '</ul></section>';
@@ -541,6 +567,7 @@
             tags,
           "</div>",
           e.summary ? '<p class="log-lead">' + esc(e.summary) + "</p>" : "",
+          controls,
           body,
         "</article>"
       );
@@ -558,6 +585,42 @@
       }).join("");
     }
     host.innerHTML = list.length ? logListHtml(list) : '<div class="empty">还没有更新记录</div>';
+
+    host.addEventListener("click", function (event) {
+      var button = event.target.closest("[data-log-filter]");
+      if (!button || !host.contains(button) || button.getAttribute("aria-pressed") === "true") return;
+      var card = button.closest(".log__item");
+      var type = button.getAttribute("data-log-filter");
+      var all = type === "all";
+      var details = card.querySelector(".log-details");
+      var highlights = card.querySelector(".log-highlights");
+      var status = card.querySelector(".log-filter-status");
+      if (card.getAttribute("data-log-mode") !== "filtered" && !all) {
+        card.setAttribute("data-log-previous-open", String(details.open));
+      }
+      card.setAttribute("data-log-mode", all ? "all" : "filtered");
+      card.querySelectorAll("[data-log-filter]").forEach(function (b) {
+        b.setAttribute("aria-pressed", b === button ? "true" : "false");
+      });
+      var count = 0;
+      details.querySelectorAll(".log-details__body > section").forEach(function (group) {
+        var visible = 0;
+        group.querySelectorAll(".log__changes li").forEach(function (row) {
+          var show = all || row.getAttribute("data-type") === type;
+          row.hidden = !show;
+          if (show) visible++;
+        });
+        group.hidden = visible === 0;
+        count += visible;
+      });
+      if (highlights) highlights.hidden = !all;
+      details.open = !all || card.getAttribute("data-log-previous-open") === "true";
+      details.querySelector(".log-detail-count").textContent = "· " + count + " 条";
+      status.hidden = all;
+      status.textContent = all ? "" : "显示 " + count + " 条" +
+        LOG_FILTERS.find(function (f) { return f.key === type; }).label;
+    });
+
     if (location.hash && /^#log-[A-Za-z0-9_.-]+$/.test(location.hash)) {
       var target = document.getElementById(location.hash.slice(1));
       if (target) requestAnimationFrame(function () { target.scrollIntoView(); });
