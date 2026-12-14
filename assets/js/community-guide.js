@@ -42,6 +42,8 @@
       frame.hidden = false;
     })
     .catch(function () {
-      status.textContent = "网页预览暂时没打开，可以用下面的按钮下载原版攻略。";
+      status.hidden = true;
+      const fallback = document.getElementById("guide-fallback");
+      if (fallback) fallback.hidden = false;
     });
 }());

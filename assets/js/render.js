@@ -84,15 +84,99 @@
     }
   }
 
-  /* ---------- 生成下载按钮 ---------- */
-  function dlBtn(url, label, cls) {
-    cls = cls || "btn btn--primary";
-    if (isBlank(url)) {
-      return '<span class="' + cls + '" aria-disabled="true" title="链接尚未填写：请在 assets/js/data.js 中补上 url">' +
-             esc(label) + ' · 待填写</span>';
+
+  /* 按当前端和版本匹配线路，不用旧版链接冒充新版。 */
+  function downloadProvider(v, provider) {
+    return [{ url: v.url }].concat(v.mirrors || []).find(function (entry) {
+      if (!entry || isBlank(entry.url)) return false;
+      try {
+        var u = new URL(entry.url);
+        if (u.protocol !== "https:" || u.username || u.password) return false;
+        return provider === "github"
+          ? u.hostname === "github.com" && /^\/[^/]+\/[^/]+\/releases\/download\//.test(u.pathname)
+          : u.hostname === "pan.quark.cn" && /^\/s\/[A-Za-z0-9]+\/?$/.test(u.pathname);
+      } catch (_) { return false; }
+    });
+  }
+
+  function downloadButton(kind, label, cls) {
+    return '<button type="button" class="' + cls + '" data-download-kind="' + kind +
+      '" aria-haspopup="dialog">' + esc(label) + '</button>';
+  }
+
+  function bindDownloadDialog() {
+    if (!$("[data-download-kind]")) return;
+    var dialog = document.createElement("dialog");
+    dialog.className = "download-dialog";
+    dialog.setAttribute("aria-labelledby", "download-dialog-title");
+    document.body.appendChild(dialog);
+    var trigger, kind, chooser;
+    function paint() {
+      var v = pickRecommended(kind);
+      if (!v) return;
+      var box = D.downloads[kind];
+      dialog.innerHTML = h(
+        '<div class="download-dialog__inner">',
+          '<div class="download-dialog__head">',
+            '<h2 id="download-dialog-title">下载' + esc(box.title) + ' ' + esc(v.version) + '</h2>',
+            '<button type="button" class="download-dialog__close" aria-label="关闭下载窗口" data-download-close>×</button>',
+          '</div>',
+          chooser ? '<div class="download-dialog__kind" role="group" aria-label="选择下载哪一端">' +
+            ["client", "server"].filter(function (k) { return pickRecommended(k); }).map(function (k) {
+              return '<button type="button" class="btn btn--ghost btn--sm" data-download-choose="' + k +
+                '" aria-pressed="' + (k === kind ? "true" : "false") + '">' + esc(D.downloads[k].title) + '</button>';
+            }).join("") + '</div>' : "",
+          '<ul class="download-dialog__channels">',
+            [["github", "GitHub 下载"], ["quark", "夸克网盘下载"]].map(function (pair) {
+              var dl = downloadProvider(v, pair[0]);
+              var label = esc(pair[1]);
+              return '<li>' + (dl
+                ? '<a class="btn ' + (pair[0] === "github" ? "btn--primary" : "btn--ghost") + '" href="' + esc(dl.url) +
+                  '" target="_blank" rel="noopener noreferrer">' + label + '</a>' +
+                  (!isBlank(dl.code) ? '<span class="download-dialog__code">提取码：' + esc(dl.code) + '</span>' : "")
+                : '<span class="btn btn--ghost" aria-disabled="true">' + label + '<small>暂无链接</small></span>') + '</li>';
+            }).join(""),
+          '</ul>',
+        '</div>'
+      );
     }
-    return '<a class="' + cls + '" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' +
-           esc(label) + "</a>";
+    document.addEventListener("click", function (event) {
+      var button = event.target.closest("[data-download-kind]");
+      if (!button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      var request = button.getAttribute("data-download-kind");
+      chooser = request === "choose";
+      kind = chooser ? "client" : request;
+      if (kind !== "client" && kind !== "server") return;
+      if (!pickRecommended(kind) && chooser) kind = "server";
+      var v = pickRecommended(kind);
+      if (!v) return;
+      if (typeof dialog.showModal !== "function") {
+        var direct = downloadProvider(v, "github") || downloadProvider(v, "quark");
+        if (direct) { event.preventDefault(); window.location.assign(direct.url); }
+        return;
+      }
+      event.preventDefault();
+      trigger = button;
+      paint();
+      dialog.showModal();
+      var channel = dialog.querySelector("a[href]");
+      if (channel) channel.focus();
+    });
+    dialog.addEventListener("click", function (event) {
+      if (event.target === dialog || event.target.closest("[data-download-close]")) { dialog.close(); return; }
+      var next = event.target.closest("[data-download-choose]");
+      if (!next) return;
+      kind = next.getAttribute("data-download-choose");
+      paint();
+      var selected = dialog.querySelector('[data-download-choose="' + kind + '"]');
+      if (selected) selected.focus();
+    });
+    dialog.addEventListener("close", function () {
+      if (dialog.open) return;
+      var previous = trigger;
+      trigger = null;
+      if (previous && previous.isConnected) previous.focus();
+    });
   }
 
   /* ---------- 官网/项目通用外链 ---------- */
@@ -285,7 +369,7 @@
       // 「加入 QQ 群」搬到顶栏去了，原来那一格换成赞助。
       '<div class="hero__actions">',
         '<a class="btn btn--ghost btn--lg" href="faq.html">安装教程</a>',
-        '<a class="btn btn--primary btn--lg" href="#pick">下载整合包</a>',
+        '<a class="btn btn--primary btn--lg" href="#pick" data-download-kind="choose" aria-haspopup="dialog">下载整合包</a>',
         '<a class="btn btn--ghost btn--lg' + glowCls + '" href="support.html">赞助</a>',
       "</div>",
       facts ? '<ul class="hero__facts">' + facts + "</ul>" : ""
@@ -339,7 +423,7 @@
             '<div class="dl-actions">',
               // 卡片里只留这一颗。全站同时只对外提供一个版本的链接，
               // 所以不放「查看全部版本 / 更多下载方式」之类的岔路。
-              dlBtn(v.url, "下载 " + box.title + " " + v.version, "btn btn--primary btn--block"),
+              downloadButton(kind, "下载 " + box.title + " " + v.version, "btn btn--primary btn--block"),
             "</div>",
           "</div>",
         "</article>"
@@ -431,31 +515,6 @@
     var detail = $("#" + kind + "-detail", host);
 
     function paint() {
-      var mirrors = (v.mirrors || []).filter(function (m) { return m && (m.name || m.url); });
-      var mirrorsHtml = mirrors.length
-        ? h(
-            '<div class="dl-mirrors">',
-              '<div class="dl-mirrors__title">备用下载 / 网盘</div>',
-              '<div class="dl-mirrors__list">',
-                mirrors.map(function (m, mi) {
-                  var code = !isBlank(m.code)
-                    ? '<span class="dl-mirror__code">提取码 ' + esc(m.code) + "</span>" +
-                      '<button class="btn btn--ghost btn--sm" type="button" data-copy="' + esc(m.code) +
-                      '" data-copy-msg="提取码已复制">复制</button>'
-                    : "";
-                  return h(
-                    '<div class="dl-mirror">',
-                      '<span class="dl-mirror__name">' + esc(m.name || ("备用链接 " + (mi + 1))) + "</span>",
-                      code,
-                      dlBtn(m.url, "网盘下载", "btn btn--sm"),
-                    "</div>"
-                  );
-                }).join(""),
-              "</div>",
-            "</div>"
-          )
-        : "";
-
       var hashHtml = !isBlank(v.sha1)
         ? h(
             '<div class="dl-hash">',
@@ -488,9 +547,8 @@
         javaWarnHtml(),
         '<p class="dl-file"><span class="dl-file__label">文件名</span>' + esc(v.file || "—") + "</p>",
         '<div class="dl-actions">',
-          dlBtn(v.url, "主线路下载", "btn btn--primary btn--block btn--lg"),
+          downloadButton(kind, "下载" + box.title, "btn btn--primary btn--block btn--lg"),
         "</div>",
-        mirrorsHtml,
         hashHtml,
         v.notes ? '<p class="dl-note">📌 ' + nl2br(v.notes) + "</p>" : ""
       );
@@ -516,13 +574,7 @@
   function logListHtml(list, opts) {
     var max = (opts && opts.max) || 0;
     return '<div class="log">' + list.map(function (e, i) {
-      var tags = max > 0 ? (e.tags || []).map(function (t) {
-        return '<span class="tag">' + esc(t) + "</span>";
-      }).join("") : "";
-      if (i === 0) tags = '<span class="tag tag--fire">最新</span>' + tags;
-
-      var highlights = e.highlights || [];
-      var shown = max > 0 ? highlights.slice(0, Math.min(3, max)) : highlights;
+      var latest = i === 0 ? '<span class="tag tag--fire">最新</span>' : "";
       var groups = e.groups || [];
       var id = logId(e);
       var counts = { all: 0, add: 0, change: 0, fix: 0, remove: 0 };
@@ -544,19 +596,23 @@
           }).join("") + '</div><p class="log-filter-status dim" role="status" hidden></p>';
       }
 
-      var body = shown.length ? '<ul class="log-highlights">' + shown.map(function (item) {
-        return '<li><strong>' + esc(item.title) + '</strong><span>' + esc(item.text) + '</span></li>';
-      }).join("") + '</ul>' : "";
-
+      var body = "";
       if (max > 0) {
-        if (counts.all > 0) body += '<p class="log__more"><a href="changelog.html#' + id + '">查看这一版的完整记录 →</a></p>';
+        var rows = [];
+        groups.forEach(function (g) { rows = rows.concat(g.items); });
+        if (rows.length) body = '<ul class="log__changes">' + rows.slice(0, max).map(function (c) {
+          return '<li data-type="' + esc(c.type || "change") + '">' + esc(c.text) + '</li>';
+        }).join("") + '</ul><p class="log__more"><a href="changelog.html#' + id +
+          '">查看这一版的完整记录 →</a></p>';
       } else if (counts.all > 0) {
-        body += '<details class="log-details" id="' + id + '-changes"><summary>详细记录 <span class="log-detail-count" aria-hidden="true">· ' +
+        body += '<details class="log-details" id="' + id + '-changes"' + (i === 0 ? ' open' : '') + '><summary>详细记录 <span class="log-detail-count" aria-hidden="true">· ' +
           counts.all + ' 条</span></summary><div class="log-details__body">' + groups.map(function (g) {
             return '<section><h3>' + esc(g.title) + '</h3><ul class="log__changes">' + g.items.map(function (c) {
               return '<li data-type="' + esc(c.type || "change") + '">' + esc(c.text) + "</li>";
             }).join("") + '</ul></section>';
           }).join("") + '</div></details>';
+      } else {
+        body = '<p class="log__none">这一版没有留下逐项记录。</p>';
       }
 
       return h(
@@ -564,9 +620,8 @@
           '<div class="log__head">',
             '<h2 class="log__ver">' + esc(e.version) + "</h2>",
             '<span class="log__date">' + esc(e.date) + "</span>",
-            tags,
+            latest,
           "</div>",
-          e.summary ? '<p class="log-lead">' + esc(e.summary) + "</p>" : "",
           controls,
           body,
         "</article>"
@@ -593,7 +648,6 @@
       var type = button.getAttribute("data-log-filter");
       var all = type === "all";
       var details = card.querySelector(".log-details");
-      var highlights = card.querySelector(".log-highlights");
       var status = card.querySelector(".log-filter-status");
       if (card.getAttribute("data-log-mode") !== "filtered" && !all) {
         card.setAttribute("data-log-previous-open", String(details.open));
@@ -613,7 +667,6 @@
         group.hidden = visible === 0;
         count += visible;
       });
-      if (highlights) highlights.hidden = !all;
       details.open = !all || card.getAttribute("data-log-previous-open") === "true";
       details.querySelector(".log-detail-count").textContent = "· " + count + " 条";
       status.hidden = all;
@@ -623,7 +676,11 @@
 
     if (location.hash && /^#log-[A-Za-z0-9_.-]+$/.test(location.hash)) {
       var target = document.getElementById(location.hash.slice(1));
-      if (target) requestAnimationFrame(function () { target.scrollIntoView(); });
+      if (target) {
+        var section = target.querySelector(".log-details");
+        if (section) section.open = true;
+        requestAnimationFrame(function () { target.scrollIntoView(); });
+      }
     }
   }
 
@@ -1029,6 +1086,7 @@
     renderFaq();
     renderSupport();
 
+    bindDownloadDialog();
     bindCopyButtons();
     bindReveal();
   }
