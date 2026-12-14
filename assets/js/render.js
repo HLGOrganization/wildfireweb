@@ -109,7 +109,8 @@
 
   var NAV = [
     { href: "index.html",     label: "首页",           page: "home" },
-    { href: "changelog.html", label: "更新日志",        page: "changelog" }
+    { href: "changelog.html", label: "更新日志",        page: "changelog" },
+    { href: "guides.html",    label: "社区攻略",        page: "guides" }
   ];
 
   /* 「加入 QQ 群」跟在更新日志后面。没填群号时整条不显示，
@@ -131,6 +132,7 @@
     { href: "changelog.html", label: "更新日志" },
     { href: "mods.html",      label: "模组列表" },
     { href: "faq.html",       label: "安装教程 / FAQ" },
+    { href: "guides.html",    label: "社区攻略" },
     { href: "support.html",   label: "赞助 & 加群" }
   ];
 
@@ -499,13 +501,10 @@
 
   /* ======================= 更新日志 ======================= */
 
-  var CHANGE_LABEL = { add: "新增", fix: "修复", change: "调整", remove: "移除" };
 
-  /**
-   * 渲染一组更新日志条目。
-   * opts.max : 每版最多列几条改动（首页预览用，不传 = 全列）。
-   * 一版改动动辄几十条，首页全铺出来会变成一大片文字墙。
-   */
+  /* 首屏给能影响玩法的要点；详细改动保留，按玩法收在各版本下。 */
+  function logId(e) { return "log-" + String(e.version).replace(/[^a-zA-Z0-9_.-]/g, ""); }
+
   function logListHtml(list, opts) {
     var max = (opts && opts.max) || 0;
     return '<div class="log">' + list.map(function (e, i) {
@@ -514,33 +513,34 @@
       }).join("");
       if (i === 0) tags = '<span class="tag tag--fire">最新</span>' + tags;
 
-      var all = e.changes || [];
-      var shown = max > 0 ? all.slice(0, max) : all;
-      var rest = all.length - shown.length;
+      var highlights = e.highlights || [];
+      var shown = max > 0 ? highlights.slice(0, Math.min(3, max)) : highlights;
+      var groups = e.groups || [];
+      var id = logId(e);
+      var total = groups.reduce(function (n, g) { return n + g.items.length; }, 0);
+      var body = shown.length ? '<ul class="log-highlights">' + shown.map(function (item) {
+        return '<li><strong>' + esc(item.title) + '</strong><span>' + esc(item.text) + '</span></li>';
+      }).join("") + '</ul>' : "";
 
-      var changes = shown.map(function (c) {
-        return '<li data-type="' + esc(c.type || "change") + '">' + esc(c.text) + "</li>";
-      }).join("");
-
-      var body;
-      if (!changes) {
-        body = '<p class="log__none">这一版的更新内容还没整理，稍后补上。</p>';
-      } else {
-        body = '<ul class="log__changes">' + changes + "</ul>";
-        if (rest > 0) {
-          body += '<p class="log__more">上面是前 ' + shown.length + " 条，还有 " + rest +
-                  ' 条在<a href="changelog.html">完整更新日志</a>里。</p>';
-        }
+      if (max > 0) {
+        if (total > 0) body += '<p class="log__more"><a href="changelog.html#' + id + '">查看这一版的完整记录 →</a></p>';
+      } else if (total > 0) {
+        body += '<details class="log-details"><summary>展开详细记录 <span aria-hidden="true">· ' + total + ' 条</span></summary>' +
+          '<div class="log-details__body">' + groups.map(function (g) {
+            return '<section><h3>' + esc(g.title) + '</h3><ul class="log__changes">' + g.items.map(function (c) {
+              return '<li data-type="' + esc(c.type || "change") + '">' + esc(c.text) + "</li>";
+            }).join("") + '</ul></section>';
+          }).join("") + '</div></details>';
       }
 
       return h(
-        '<article class="log__item card">',
+        '<article id="' + id + '" class="log__item card">',
           '<div class="log__head">',
-            '<span class="log__ver">' + esc(e.version) + "</span>",
+            '<h2 class="log__ver">' + esc(e.version) + "</h2>",
             '<span class="log__date">' + esc(e.date) + "</span>",
             tags,
           "</div>",
-          e.summary ? '<p class="dim" style="margin-bottom:10px">' + esc(e.summary) + "</p>" : "",
+          e.summary ? '<p class="log-lead">' + esc(e.summary) + "</p>" : "",
           body,
         "</article>"
       );
@@ -551,7 +551,17 @@
     var host = $("#log-list");
     if (!host) return;
     var list = D.changelog || [];
+    var nav = $("#log-versions");
+    if (nav && list.length) {
+      nav.innerHTML = '<span>跳到版本</span>' + list.map(function (e) {
+        return '<a href="#' + logId(e) + '">' + esc(e.version) + '</a>';
+      }).join("");
+    }
     host.innerHTML = list.length ? logListHtml(list) : '<div class="empty">还没有更新记录</div>';
+    if (location.hash && /^#log-[A-Za-z0-9_.-]+$/.test(location.hash)) {
+      var target = document.getElementById(location.hash.slice(1));
+      if (target) requestAnimationFrame(function () { target.scrollIntoView(); });
+    }
   }
 
   /* ======================= 模组列表 ======================= */
