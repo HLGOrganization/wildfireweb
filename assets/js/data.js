@@ -34,9 +34,26 @@ window.DATA = {
       sub:   "玩家自己玩，选这个",
       versions: [
         {
-          version: "0.3.9",
+          version: "0.3.9.2",
           channel: "beta",
           recommended: true,
+          mc: "1.20.1",
+          loader: "Forge 47.4.23",
+          java: "Java 21（64 位）",
+          mem: "8 GB",
+          file: "TFC-Wild-Fire-Client-0.3.9.2.mrpack",
+          size: "360.9 MiB",
+          date: "2026-12-16",
+          url: "https://github.com/HLGOrganization/TFC-Wild-Fire-Downloads/releases/download/v0.3.9.2/TFC-Wild-Fire-Client-0.3.9.2.mrpack",
+          mirrors: [],
+          sha1: "60a4b636e2eb85dbc0c038cb93f130180a279d8d",
+          patch: { from: "0.3.9", size: "36.9 MiB", url: "https://github.com/HLGOrganization/TFC-Wild-Fire-Downloads/releases/download/v0.3.9.2/TFC-Wild-Fire-Client-0.3.9.2-update-from-0.3.9.zip" },
+          notes: "当前公测版。用支持 Modrinth 整合包的启动器导入 .mrpack，不要先解压。"
+        },
+        {
+          version: "0.3.9",
+          channel: "beta",
+          recommended: false,
           mc: "1.20.1",
           loader: "Forge 47.4.23",
           java: "Java 21（64 位）",
@@ -47,7 +64,7 @@ window.DATA = {
           url: "https://github.com/HLGOrganization/TFC-Wild-Fire-Downloads/releases/download/v0.3.9/TFC-Wild-Fire-Client-0.3.9.mrpack",
           mirrors: [{"name":"夸克网盘","url":"https://pan.quark.cn/s/e5a7704fa00d"}],
           sha1: "bcf8c897a64a91ed5255925023702948e4fc1d10",
-          notes: "当前公测版。用支持 Modrinth 整合包的启动器导入 .mrpack，不要先解压。"
+          notes: "用支持 Modrinth 整合包的启动器导入 .mrpack，不要先解压。"
         },
         {
           version: "0.3.8",
@@ -91,9 +108,25 @@ window.DATA = {
       sub:   "和朋友联机 / 开服，选这个",
       versions: [
         {
-          version: "0.3.9",
+          version: "0.3.9.2",
           channel: "beta",
           recommended: true,
+          mc: "1.20.1",
+          loader: "Forge 47.4.23",
+          java: "Java 21（64 位）",
+          file: "TFC-Wild-Fire-Server-0.3.9.2.zip",
+          size: "824.6 MiB",
+          date: "2026-12-16",
+          url: "https://github.com/HLGOrganization/TFC-Wild-Fire-Downloads/releases/download/v0.3.9.2/TFC-Wild-Fire-Server-0.3.9.2.zip",
+          mirrors: [],
+          sha1: "1eebe8088b82955c697df50ea15bcd401d2afe57",
+          patch: { from: "0.3.9", size: "25.3 MiB", url: "https://github.com/HLGOrganization/TFC-Wild-Fire-Downloads/releases/download/v0.3.9.2/TFC-Wild-Fire-Server-0.3.9.2-update-from-0.3.9.zip" },
+          notes: "开服用。解压到独立目录，Windows 运行 run.bat，Linux 运行 run.sh。旧服升级前先备份世界和配置。"
+        },
+        {
+          version: "0.3.9",
+          channel: "beta",
+          recommended: false,
           mc: "1.20.1",
           loader: "Forge 47.4.23",
           java: "Java 21（64 位）",
@@ -861,7 +894,7 @@ window.DATA = {
       {
         title: "导入整合包",
         body: [
-          "0.3.9 客户端是 <code>.mrpack</code>。用支持 Modrinth 整合包的启动器选择「导入整合包」，直接选这个文件，<b>不要解压</b>。早期 ZIP 客户端也直接从启动器导入。",
+          "0.3.9.2 客户端是 <code>.mrpack</code>。用支持 Modrinth 整合包的启动器选择「导入整合包」，直接选这个文件，<b>不要解压</b>。早期 ZIP 客户端也直接从启动器导入。",
           "等启动器解压并识别完成，版本列表里会出现「野火整合包 v0.3.8」。",
           "如果启动器提示「未找到 Forge」，先让它自动补全，或手动安装对应的 Forge 47.4.23。"
         ]
@@ -902,7 +935,7 @@ window.DATA = {
       {
         title: "解压并启动",
         body: [
-          "把服务端 ZIP 解压到一个独立目录。0.3.9 在 Windows 上运行 <code>run.bat</code>，Linux 上运行 <code>./run.sh</code>；旧版若提供 <code>start.bat</code> 或 <code>start.sh</code>，用包内对应脚本。",
+          "把服务端 ZIP 解压到一个独立目录。0.3.9.2 在 Windows 上运行 <code>run.bat</code>，Linux 上运行 <code>./run.sh</code>；旧版若提供 <code>start.bat</code> 或 <code>start.sh</code>，用包内对应脚本。",
           "首次启动会生成世界并自动关闭一次，这是正常的：<b>先同意 EULA</b>。",
           "打开目录里的 <code>eula.txt</code>，把 <code>eula=false</code> 改成 <code>eula=true</code>，保存后重新启动。"
         ]

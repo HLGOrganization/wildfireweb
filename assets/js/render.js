@@ -549,6 +549,10 @@
         '<div class="dl-actions">',
           downloadButton(kind, "下载" + box.title, "btn btn--primary btn--block btn--lg"),
         "</div>",
+        v.patch ? h(
+          '<p class="dl-note">已有 ' + esc(v.patch.from) + '？先备份存档与配置，再将更新包解压到含 mods 的目录，运行 update 目录中的 apply-update.bat（Linux 用 apply-update.sh）。</p>',
+          '<a class="btn btn--ghost" href="' + esc(v.patch.url) + '">下载' + esc(box.title) + '更新包（' + esc(v.patch.size) + '）</a>'
+        ) : "",
         hashHtml,
         v.notes ? '<p class="dl-note">📌 ' + nl2br(v.notes) + "</p>" : ""
       );
